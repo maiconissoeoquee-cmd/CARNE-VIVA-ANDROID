@@ -1,0 +1,56 @@
+name: Build CARNE VIVA APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout workflow
+        uses: actions/checkout@v4
+
+      - name: Download source bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download source-v1 \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "CARNE-VIVA-ANDROID-SOURCE.zip" \
+            --dir "$RUNNER_TEMP"
+
+      - name: Extract source bundle
+        run: |
+          mkdir -p "$RUNNER_TEMP/project"
+          unzip -q "$RUNNER_TEMP/CARNE-VIVA-ANDROID-SOURCE.zip" -d "$RUNNER_TEMP/project"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build debug APK
+        run: gradle -p "$RUNNER_TEMP/project/CARNE-VIVA-ANDROID" assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CARNE-VIVA-APK
+          path: ${{ runner.temp }}/project/CARNE-VIVA-ANDROID/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
